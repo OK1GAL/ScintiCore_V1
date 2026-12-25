@@ -1,0 +1,34 @@
+.program pulse_counter
+
+.wrap_target
+start:
+    wait 0 pin 0        ; Wait for pin (indexed from in_base) to go LOW
+    wait 1 pin 0        ; Wait for pin to transition to HIGH
+    jmp x-- start       ; Decrement X and loop
+.wrap
+
+% c-sdk {
+static inline void pulse_counter_program_init(PIO pio, uint sm, uint offset, uint pin) {
+    pio_sm_config c = pulse_counter_program_get_default_config(offset);
+
+    // Map 'pin 0' in the wait instruction to the actual physical GPIO pin
+    sm_config_set_in_pins(&c, pin);
+
+    // Set pin direction to input for this state machine
+    pio_sm_set_consecutive_pindirs(pio, sm, pin, 1, false);
+
+    // Connect GPIO pin to PIO block
+    pio_gpio_init(pio, pin);
+
+    // Run at system clock
+    sm_config_set_clkdiv(&c, 1.0f);
+
+    // Load 0xFFFFFFFF into scratch X (~0)
+    pio_sm_exec(pio, sm, pio_encode_set(pio_x, 0x1f));
+    pio_sm_exec(pio, sm, pio_encode_mov_not(pio_x, pio_null));
+
+    // Load configuration and start SM
+    pio_sm_init(pio, sm, offset, &c);
+    pio_sm_set_enabled(pio, sm, true);
+}
+%}

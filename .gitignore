@@ -1,0 +1,55 @@
+# Build outputs (RP2040 / CMake / ESP-IDF / Gradle)
+build/
+**/build/
+*.uf2
+*.elf
+*.bin
+*.hex
+*.map
+*.dis
+compile_commands.json
+
+# ESP-IDF
+sdkconfig.old
+managed_components/
+dependencies.lock.bak
+
+# Android / Gradle / Kotlin
+.gradle/
+.idea/
+.kotlin/
+local.properties
+*.iml
+*.apk
+*.aab
+*.ap_
+*.dex
+captures/
+.cxx/
+.navigation/
+.externalNativeBuild/
+
+# IDE & Editors
+.vscode/
+*.code-workspace
+.clangd
+.cache/
+*.swp
+*.swo
+*~
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS metadata
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Temporary exports / local data captures
+*.tmp
+*.bak
+*.log

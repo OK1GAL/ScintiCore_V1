@@ -1,0 +1,8 @@
+# ScintiCore V1 Licensing
+
+ScintiCore V1 is dual-licensed as open-source hardware and open-source software:
+
+- **Hardware** (`hardware/` — PCB manufacturing files, schematics, BOMs, Pick-and-Place files, and 3D enclosure files): licensed under the **CERN Open Hardware Licence Version 2 - Strongly Reciprocal (CERN-OHL-S-2.0)**. See [LICENSE-HARDWARE](LICENSE-HARDWARE).
+- **Software, Firmware & Documentation** (`firmware/`, `software/`, `docs/`): licensed under the **MIT License**. See [LICENSE-SOFTWARE](LICENSE-SOFTWARE).
+
+Copyright (c) 2024–2026 ok1gal (ScintiCore Project Contributors).
