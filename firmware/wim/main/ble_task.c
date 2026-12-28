@@ -418,6 +418,20 @@ static int ble_gap_event_cb(struct ble_gap_event *event, void *arg)
     case BLE_GAP_EVENT_MTU:
         ESP_LOGI(TAG, "MTU Negotiated: %d", event->mtu.value);
         break;
+    case BLE_GAP_EVENT_ENC_CHANGE:
+        ESP_LOGI(TAG, "Link encryption change, status=%d", event->enc_change.status);
+        break;
+    case BLE_GAP_EVENT_REPEAT_PAIRING:
+    {
+        // The peer is pairing again although we still hold a bond for it (e.g. the
+        // phone lost its half of the bond). Drop our stale record and let it re-pair.
+        struct ble_gap_conn_desc desc;
+        if (ble_gap_conn_find(event->repeat_pairing.conn_handle, &desc) == 0)
+        {
+            ble_store_util_delete_peer(&desc.peer_id_addr);
+        }
+        return BLE_GAP_REPEAT_PAIRING_RETRY;
+    }
     }
     return 0;
 }
@@ -442,6 +456,22 @@ void ble_init_and_start(void)
 
     // 2. Configure Callbacks and Name
     ble_hs_cfg.sync_cb = ble_on_sync;
+
+    // Security: LE Secure Connections "Just Works" bonding (no PIN, no MITM).
+    // Always answer SMP Pairing Requests so a phone holding a stale bond can
+    // re-pair immediately instead of hitting the 30 s SMP timeout.
+    ble_hs_cfg.sm_io_cap = BLE_HS_IO_NO_INPUT_OUTPUT;
+    ble_hs_cfg.sm_bonding = 1;
+    ble_hs_cfg.sm_mitm = 0;
+    ble_hs_cfg.sm_sc = 1;
+    ble_hs_cfg.sm_our_key_dist = BLE_SM_PAIR_KEY_DIST_ENC | BLE_SM_PAIR_KEY_DIST_ID;
+    ble_hs_cfg.sm_their_key_dist = BLE_SM_PAIR_KEY_DIST_ENC | BLE_SM_PAIR_KEY_DIST_ID;
+
+    // Persist bonding keys in NVS (NVS is initialised earlier in app_main) so the
+    // WIM keeps its half of the bond across power cycles.
+    ble_hs_cfg.store_status_cb = ble_store_util_status_rr;
+    ble_store_config_init();
+
     ble_svc_gap_device_name_set("ScintiCore");
 
     // 3. Register Services (WITH ERROR CHECKING!)
