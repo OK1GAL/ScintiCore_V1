@@ -12,6 +12,7 @@ This document defines the Bluetooth Low Energy (BLE) GATT service, characteristi
 | **GAP Device Name** | `ScintiCore` (included as Complete Local Name in advertising packet) |
 | **Advertising Mode** | General Discoverable, Undirected Connectable (`BREDR_UNSUP`) |
 | **Recommended ATT MTU** | `512` bytes (client should initiate MTU exchange immediately on connect) |
+| **Security** | LE Secure Connections **Just Works** bonding (`NO_INPUT_OUTPUT`, no MITM, no PIN). Pairing is optional: no characteristic requires encryption. Bonding keys are persisted in NVS, so a bond survives WIM power cycles. If a phone re-pairs while the WIM still holds an old bond, the WIM discards its old record and accepts the new pairing. |
 | **Byte Order** | **Little-Endian** for all multi-byte integers and IEEE-754 floats |
 | **Base 128-bit UUID** | `555aXXXX-0000-467a-9538-01f0652c74e8` |
 
