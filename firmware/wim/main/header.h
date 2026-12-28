@@ -384,6 +384,20 @@ uint8_t PM_GetBatteryPercentage(void);
 
 uint32_t PM_GetShutdownTimeLeftMs(void);
 
+/**
+ * @brief Call first thing in app_main(). If the board was just powered up by
+ * plugging in USB (power-on reset with VBUS present and no button wake), the
+ * device must stay off: this enters soft-off and does not return.
+ */
+void PM_BootCheck(void);
+
+/**
+ * @brief Soft power-off for when USB keeps +VDD alive (the PON latch cannot
+ * cut it). Shuts down the switchable rails and enters deep sleep, waking only
+ * on the power button. Does not return.
+ */
+void PM_EnterSoftOff(void);
+
 void PM_task(void *pvParameters);
 
 //--------------Speaker---------------//

@@ -14,7 +14,7 @@ ESP-IDF firmware for the **ScintiCore Wireless Interface Module (WIM v2)** power
   - **Double Click:** Cycle views (`Dashboard → Spectrum → CPS Chart`) / Select menu item / Cancel pending shutdown
   - **Long Press (`1 s`):** Back / Clear CPS trend history
   - **Shutdown Hold (`10 s`):** Start graceful 3-second power-off countdown
-- **Power Management (`power_management.c`):** Calibrated Li-Ion battery voltage & percentage curve (`BAT_ADC_PIN` `GPIO0`), USB VBUS detection (`GPIO4`), 30-second OLED auto-sleep on battery, and `PON_PIN` (`GPIO5`) hardware power latch control.
+- **Power Management (`power_management.c`):** Calibrated Li-Ion battery voltage & percentage curve (`BAT_ADC_PIN` `GPIO0`), USB VBUS detection (`GPIO4`), 30-second OLED auto-sleep on battery, and `PON_PIN` (`GPIO5`) hardware power latch control. With USB attached `VDD` cannot be cut by the latch, so shutdown (and plugging in USB) results in a deep-sleep soft-off that only the power button wakes.
 
 ---
 

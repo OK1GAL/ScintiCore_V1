@@ -1,4 +1,5 @@
 #include "header.h"
+#include "esp_sleep.h"
 
 static const char *TAG = "POWER_MGMT";
 
@@ -59,6 +60,78 @@ void power_management_task(void *pvParameters)
 static uint32_t get_tick_ms(void)
 {
     return (uint32_t)(esp_timer_get_time() / 1000);
+}
+
+// On WIM v2 the USB-C input is ORed straight onto +VDD (Q2), bypassing the
+// TPS22917 load switch that PON controls. While USB is plugged in, releasing PON
+// therefore cannot remove power, and plugging USB in boots the ESP32 on its own.
+// To make the device behave as "off" in that case we enter deep sleep with all
+// switchable rails disabled, and wake only from the power button.
+
+static bool usb_vbus_present(void)
+{
+    gpio_config_t io_conf = {
+        .pin_bit_mask = (1ULL << USB_V_PRESENT_PIN),
+        .mode = GPIO_MODE_INPUT,
+        .pull_up_en = GPIO_PULLUP_DISABLE,
+        .pull_down_en = GPIO_PULLDOWN_DISABLE,
+        .intr_type = GPIO_INTR_DISABLE};
+    gpio_config(&io_conf);
+    return gpio_get_level(USB_V_PRESENT_PIN) != 0;
+}
+
+void PM_EnterSoftOff(void)
+{
+    ESP_LOGW(TAG, "USB keeps VDD alive - entering soft-off (deep sleep)");
+
+    static const gpio_num_t off_pins[] = {PON_PIN, BB_5V_EN_PIN, DISP_PSU_EN_PIN, STATUS_LED_PIN};
+
+    // Drive every switchable rail / indicator low and hold it through deep sleep
+    for (size_t i = 0; i < sizeof(off_pins) / sizeof(off_pins[0]); i++)
+    {
+        gpio_hold_dis(off_pins[i]);
+        gpio_set_direction(off_pins[i], GPIO_MODE_OUTPUT);
+        gpio_set_level(off_pins[i], 0);
+        gpio_hold_en(off_pins[i]);
+    }
+    gpio_deep_sleep_hold_en();
+
+    // Wait for the power button to be released, otherwise we would wake immediately
+    gpio_config_t btn_conf = {
+        .pin_bit_mask = (1ULL << BTN_MID_PIN),
+        .mode = GPIO_MODE_INPUT,
+        .pull_up_en = GPIO_PULLUP_DISABLE,
+        .pull_down_en = GPIO_PULLDOWN_DISABLE,
+        .intr_type = GPIO_INTR_DISABLE};
+    gpio_config(&btn_conf);
+    for (int i = 0; i < 100 && gpio_get_level(BTN_MID_PIN); i++) // up to ~10 s
+    {
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+    vTaskDelay(pdMS_TO_TICKS(100)); // release debounce
+
+    // Button is active high (divider from +VBAT through PON_BTN)
+    ESP_ERROR_CHECK(esp_deep_sleep_enable_gpio_wakeup(1ULL << BTN_MID_PIN, ESP_GPIO_WAKEUP_GPIO_HIGH));
+    esp_deep_sleep_start();
+}
+
+void PM_BootCheck(void)
+{
+    // Release pad holds left over from a previous soft-off
+    gpio_deep_sleep_hold_dis();
+    static const gpio_num_t off_pins[] = {PON_PIN, BB_5V_EN_PIN, DISP_PSU_EN_PIN, STATUS_LED_PIN};
+    for (size_t i = 0; i < sizeof(off_pins) / sizeof(off_pins[0]); i++)
+    {
+        gpio_hold_dis(off_pins[i]);
+    }
+
+    // A power-on reset with USB present means USB was just plugged in (the
+    // power button cannot cause a power-on reset while USB already holds VDD).
+    // Button presses while soft-off arrive as a deep-sleep wake instead.
+    if (esp_reset_reason() == ESP_RST_POWERON && usb_vbus_present())
+    {
+        PM_EnterSoftOff();
+    }
 }
 
 void PM_Init(const PM_Config_t *config, SH1107_Handle_t *disp)
@@ -184,6 +257,17 @@ void PM_Periodic_Handler(void)
             {
                 ESP_LOGW(TAG, "Shutdown complete. Disabling Power Rail!");
                 gpio_set_level(s_pon_pin, 0);
+            }
+
+            // If USB is plugged in, +VDD stays powered regardless of PON,
+            // so go to soft-off (deep sleep) instead of running on.
+            if (gpio_get_level(USB_V_PRESENT_PIN))
+            {
+                if (p_pm_disp_dev != NULL)
+                {
+                    SH_set_VDISP_power(p_pm_disp_dev, 0);
+                }
+                PM_EnterSoftOff();
             }
         }
     }
