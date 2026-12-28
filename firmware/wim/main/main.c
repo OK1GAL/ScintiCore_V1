@@ -8,6 +8,9 @@ void alive_indicator_task(void *pvParameters);
 
 void app_main(void)
 {
+    // Stay off when merely plugged into USB (VDD is fed by USB, bypassing the PON latch)
+    PM_BootCheck();
+
     click_enable_semaphore = xSemaphoreCreateBinary();
     io_init_power_management();
 
